@@ -1,8 +1,9 @@
 import {useEffect, useState} from "react";
-import {Box, Heading, Tabs, Table, Badge, Text, Spinner, Checkbox, HStack, Button} from "@chakra-ui/react";
-import {getBooks, getBorrows, returnBookBorrow} from "../api";
+import {Box, Heading, Tabs, Table, Badge, Text, Spinner, Checkbox, HStack, Button, IconButton} from "@chakra-ui/react";
+import {getBooks, getBorrows, returnBookBorrow, updateBook} from "../api";
 import BooksTable from "../components/BooksTable";
-import {CheckCircle, Clock} from "lucide-react";
+import {CheckCircle, Clock, Edit} from "lucide-react";
+import EditBookModal from "../components/EditBookModal";
 
 const LibrarianView = () => {
   const [books, setBooks] = useState([]);
@@ -48,6 +49,30 @@ const LibrarianView = () => {
     return today === dueDate;
   });
 
+  const [selectedBook, setSelectedBook] = useState();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const handleEditClick = (book) => {
+    setSelectedBook(book);
+    setIsModalOpen(true);
+  };
+
+  const handleSaveBook = async (id, data) => {
+    try {
+      await updateBook(id, data);
+      setIsModalOpen(false);
+      fetchData(); // Refresca la tabla
+    } catch (error) {
+      alert(error.message);
+    }
+  };
+
+  const editAction = (book) => (
+    <IconButton aria-label="Edit" size="xs" variant="ghost" onClick={() => handleEditClick(book)}>
+      <Edit size={14} />
+      </IconButton>
+  )
+
   if (loading) return <Spinner size="xl" mt={10} />;
 
   return (
@@ -64,14 +89,14 @@ const LibrarianView = () => {
         </Tabs.List>
 
         <Tabs.Content value="books" mt={4}>
-          <BooksTable data={books} />
+          <BooksTable books={books} actions={editAction} />
         </Tabs.Content>
 
         <Tabs.Content value="borrows" mt={4}>
-          <BorrowsTable 
+          <BorrowsTable
             data={borrows}
-            onFilterChange={setShowReturned} 
-            filterValue={showReturned} 
+            onFilterChange={setShowReturned}
+            filterValue={showReturned}
             onReturn={handleReturn}
           />
         </Tabs.Content>
@@ -80,10 +105,17 @@ const LibrarianView = () => {
           {dueToday.length > 0 ? (
             <BorrowsTable data={dueToday} />
           ) : (
-            <Text color="gray.500">No hay devoluciones pendientes para hoy.</Text>
+            <Text color="gray.500">There are no pending loans due today.</Text>
           )}
         </Tabs.Content>
       </Tabs.Root>
+      hola
+      <EditBookModal
+        book={selectedBook}
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSave={handleSaveBook}
+      />  
     </Box>
   );
 };
@@ -91,8 +123,8 @@ const LibrarianView = () => {
 const BorrowsTable = ({data, onFilterChange, filterValue, onReturn}) => (
   <Box>
     <HStack mb={4} justify="flex-end">
-      <Checkbox.Root 
-        checked={filterValue} 
+      <Checkbox.Root
+        checked={filterValue}
         onCheckedChange={(e) => onFilterChange(!!e.checked)}
       >
         <Checkbox.HiddenInput />
@@ -115,19 +147,19 @@ const BorrowsTable = ({data, onFilterChange, filterValue, onReturn}) => (
           {data.map((loan) => {
             const isReturned = !!loan.returned_at;
             return (
-              <Table.Row 
-                key={loan.id} 
+              <Table.Row
+                key={loan.id}
                 opacity={isReturned ? 0.6 : 1}
                 bg={isReturned ? "gray.50" : "transparent"}
               >
                 <Table.Cell>
                   {isReturned ? (
                     <Badge colorPalette="green" variant="subtle">
-                      <CheckCircle size={10} style={{ marginRight: '4px' }} /> Returned
+                      <CheckCircle size={10} style={{marginRight: '4px'}} /> Returned
                     </Badge>
                   ) : (
                     <Badge colorPalette="orange" variant="solid">
-                      <Clock size={10} style={{ marginRight: '4px' }} /> Still due
+                      <Clock size={10} style={{marginRight: '4px'}} /> Still due
                     </Badge>
                   )}
                 </Table.Cell>
@@ -143,8 +175,8 @@ const BorrowsTable = ({data, onFilterChange, filterValue, onReturn}) => (
                 <Table.Cell>
                   {!isReturned && (
                     <Button
-                      size="xs" 
-                      colorPalette="green" 
+                      size="xs"
+                      colorPalette="green"
                       variant="surface"
                       onClick={() => onReturn(loan.id)}
                       leftIcon={<CheckCircle size={14} />}
