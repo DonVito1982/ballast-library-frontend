@@ -15,7 +15,7 @@ function App() {
 
   return (
     <ChakraProvider value={defaultSystem}>
-      <Box minH="100vh" bg="gray.50">
+      <Box minH="100vh" bg="gray.50" color="gray.900">
         {!user ? (
           <Login onLoginSuccess={(userData) => setUser(userData)} />
         ) : (

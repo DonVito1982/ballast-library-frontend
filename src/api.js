@@ -13,10 +13,34 @@ export async function getBooks() {
   return res.json();
 }
 
-export async function getBorrows() {
+export async function getBorrows(showReturned = true) {
+  const url = new URL(`${API_BASE}/book_borrows`);
+  if (!showReturned) {
+    url.searchParams.append("returned", "false")
+  }
+
   const res = await fetch(`${API_BASE}/book_borrows`, {headers: getHeaders()});
   if (!res.ok) throw new Error("Error cargando préstamos");
   return res.json();
+}
+
+export async function deleteBook(id) {
+  const res = await fetch(`${API_BASE}/books/${id}`, {
+    method: 'DELETE',
+    headers: getHeaders()
+  });
+  return res.ok;
+}
+
+export async function returnBookBorrow(id) {
+  const response = await fetch(`${API_BASE}/book_borrows/${id}`, {
+    method: "PATCH",
+    headers: getHeaders(),
+    body: JSON.stringify({book_borrow: {returned: "true"}}),
+  });
+
+  if (!response.ok) throw new Error("No se pudo registrar la devolución");
+  return response.json();
 }
 
 export function logout() {

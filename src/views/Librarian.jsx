@@ -1,24 +1,45 @@
-import { useEffect, useState } from "react";
-import { 
-  Box, Heading, Tabs, Table, Badge, Text, Spinner, Stack 
-} from "@chakra-ui/react";
-import { getBooks, getBorrows } from "../api";
+import {useEffect, useState} from "react";
+import {Box, Heading, Tabs, Table, Badge, Text, Spinner, Checkbox, HStack, Button} from "@chakra-ui/react";
+import {getBooks, getBorrows, returnBookBorrow} from "../api";
+import BooksTable from "../components/BooksTable";
+import {CheckCircle, Clock} from "lucide-react";
 
 const LibrarianView = () => {
   const [books, setBooks] = useState([]);
   const [borrows, setBorrows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showReturned, setShowReturned] = useState(true);
+
+  const [activeTab, setActiveTab] = useState("books");
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [booksData, borrowsData] = await Promise.all([
+        getBooks(),
+        getBorrows(showReturned)
+      ]);
+      setBooks(booksData);
+      setBorrows(borrowsData);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    Promise.all([getBooks(), getBorrows()])
-      .then(([booksData, borrowsData]) => {
-        setBooks(booksData);
-        setBorrows(borrowsData);
-      })
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, []);
+    fetchData();
+  }, [showReturned]);
 
+  const handleReturn = async (id) => {
+    try {
+      await returnBookBorrow(id);
+      fetchData(); // Refrescamos los datos
+    } catch (error) {
+      alert(error.message);
+    }
+  };
 
   const dueToday = borrows.filter(borrow => {
     if (borrow.returned_at) return false;
@@ -31,14 +52,14 @@ const LibrarianView = () => {
 
   return (
     <Box>
-      <Heading size="lg" mb={6}>Panel de Control - Bibliotecario</Heading>
-      
-      <Tabs.Root defaultValue="books" variant="enclosed">
+      <Heading size="lg" mb={6}>Control Panel</Heading>
+
+      <Tabs.Root value={activeTab} variant="enclosed" onValueChange={(details) => setActiveTab(details.value)}>
         <Tabs.List>
-          <Tabs.Trigger value="books">Inventario ({books.length})</Tabs.Trigger>
-          <Tabs.Trigger value="borrows">Préstamos Activos</Tabs.Trigger>
+          <Tabs.Trigger value="books">Books ({books.length})</Tabs.Trigger>
+          <Tabs.Trigger value="borrows">Book Loans</Tabs.Trigger>
           <Tabs.Trigger value="dueToday">
-            Vencen Hoy <Badge ml={2} colorPalette="red">{dueToday.length}</Badge>
+            Due today <Badge ml={2} colorPalette="red">{dueToday.length}</Badge>
           </Tabs.Trigger>
         </Tabs.List>
 
@@ -47,7 +68,12 @@ const LibrarianView = () => {
         </Tabs.Content>
 
         <Tabs.Content value="borrows" mt={4}>
-          <BorrowsTable data={borrows.filter(b => !b.returned_at)} />
+          <BorrowsTable 
+            data={borrows}
+            onFilterChange={setShowReturned} 
+            filterValue={showReturned} 
+            onReturn={handleReturn}
+          />
         </Tabs.Content>
 
         <Tabs.Content value="dueToday" mt={4}>
@@ -62,58 +88,77 @@ const LibrarianView = () => {
   );
 };
 
-const BooksTable = ({ data }) => (
-  <Box overflowX="auto">
-    <Table.Root size="sm" variant="striped" colorPalette="blue" interactive>
-      <Table.Header bg="blue.600">
-        <Table.Row>
-          <Table.ColumnHeader>Title</Table.ColumnHeader>
-          <Table.ColumnHeader>Author</Table.ColumnHeader>
-          <Table.ColumnHeader>Genre</Table.ColumnHeader>
-          <Table.ColumnHeader>ISBN</Table.ColumnHeader>
-          <Table.ColumnHeader textAlign="right">Total copies</Table.ColumnHeader>
-        </Table.Row>
-      </Table.Header>
-      <Table.Body>
-        {data.map((book) => (
-          <Table.Row key={book.id} _hover={{ bg: "blue.50" }}>
-            <Table.Cell fontWeight="bold" color="gray.800">{book.title}</Table.Cell>
-            <Table.Cell color="gray.700">{book.author}</Table.Cell>
-            <Table.Cell color="gray.700">{book.genre}</Table.Cell>
-            <Table.Cell>
-              <Badge variant="subtle" colorPalette="gray">{book.isbn}</Badge>
-            </Table.Cell>
-            <Table.Cell textAlign="right" color="gray.700">{book.total_copies}</Table.Cell>
+const BorrowsTable = ({data, onFilterChange, filterValue, onReturn}) => (
+  <Box>
+    <HStack mb={4} justify="flex-end">
+      <Checkbox.Root 
+        checked={filterValue} 
+        onCheckedChange={(e) => onFilterChange(!!e.checked)}
+      >
+        <Checkbox.HiddenInput />
+        <Checkbox.Control />
+        <Checkbox.Label fontSize="sm">Show returned books</Checkbox.Label>
+      </Checkbox.Root>
+    </HStack>
+    <Box overflowX="auto" bg="white" borderRadius="lg" border="1px solid" borderColor="gray.200">
+      <Table.Root size="sm" variant="line" interactive>
+        <Table.Header bg="gray.50">
+          <Table.Row>
+            <Table.ColumnHeader>Status</Table.ColumnHeader>
+            <Table.ColumnHeader>Book Title</Table.ColumnHeader>
+            <Table.ColumnHeader>User</Table.ColumnHeader>
+            <Table.ColumnHeader>Due date</Table.ColumnHeader>
+            <Table.ColumnHeader>Action</Table.ColumnHeader>
           </Table.Row>
-        ))}
-      </Table.Body>
-    </Table.Root>
-  </Box>
-);
-
-// Componente Interno: Tabla de Préstamos
-const BorrowsTable = ({ data }) => (
-  <Box overflowX="auto">
-    <Table.Root size="sm" variant="line">
-      <Table.Header>
-        <Table.Row>
-          <Table.ColumnHeader>Libro</Table.ColumnHeader>
-          <Table.ColumnHeader>Usuario</Table.ColumnHeader>
-          <Table.ColumnHeader>Fecha Entrega</Table.ColumnHeader>
-        </Table.Row>
-      </Table.Header>
-      <Table.Body>
-        {data.map((loan) => (
-          <Table.Row key={loan.id}>
-            <Table.Cell>{loan.book.title}</Table.Cell>
-            <Table.Cell>{loan.user.first_name} {loan.user.last_name}</Table.Cell>
-            <Table.Cell>
-              {new Date(loan.due_at).toLocaleDateString()}
-            </Table.Cell>
-          </Table.Row>
-        ))}
-      </Table.Body>
-    </Table.Root>
+        </Table.Header>
+        <Table.Body>
+          {data.map((loan) => {
+            const isReturned = !!loan.returned_at;
+            return (
+              <Table.Row 
+                key={loan.id} 
+                opacity={isReturned ? 0.6 : 1}
+                bg={isReturned ? "gray.50" : "transparent"}
+              >
+                <Table.Cell>
+                  {isReturned ? (
+                    <Badge colorPalette="green" variant="subtle">
+                      <CheckCircle size={10} style={{ marginRight: '4px' }} /> Returned
+                    </Badge>
+                  ) : (
+                    <Badge colorPalette="orange" variant="solid">
+                      <Clock size={10} style={{ marginRight: '4px' }} /> Still due
+                    </Badge>
+                  )}
+                </Table.Cell>
+                <Table.Cell fontWeight={isReturned ? "normal" : "semibold"}>
+                  {loan.book.title}
+                </Table.Cell>
+                <Table.Cell>{loan.user.first_name} {loan.user.last_name}</Table.Cell>
+                <Table.Cell>
+                  <Text textDecoration={isReturned ? "line-through" : "none"}>
+                    {new Date(loan.due_at).toLocaleDateString()}
+                  </Text>
+                </Table.Cell>
+                <Table.Cell>
+                  {!isReturned && (
+                    <Button
+                      size="xs" 
+                      colorPalette="green" 
+                      variant="surface"
+                      onClick={() => onReturn(loan.id)}
+                      leftIcon={<CheckCircle size={14} />}
+                    >
+                      Return
+                    </Button>
+                  )}
+                </Table.Cell>
+              </Table.Row>
+            );
+          })}
+        </Table.Body>
+      </Table.Root>
+    </Box>
   </Box>
 );
 
