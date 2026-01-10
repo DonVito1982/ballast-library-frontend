@@ -23,7 +23,7 @@ const BooksTable = ({ data }) => (
             <Table.Cell>
               <Badge variant="subtle" colorPalette="gray">{book.isbn}</Badge>
             </Table.Cell>
-            <Table.Cell textAlign="right" color="gray.700">{book.total_copies}</Table.Cell>
+            <Table.Cell textAlign="right" color="gray.700">{book.available_copies}</Table.Cell>
             <Table.Cell textAlign="center">
               <HStack gap={2} justify="center">
                 <IconButton aria-label="Edit" size="xs" variant="ghost">
