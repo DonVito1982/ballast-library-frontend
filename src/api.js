@@ -61,10 +61,9 @@ export async function getBorrows(showReturned = true) {
 }
 
 export async function returnBookBorrow(id) {
-  const response = await fetch(`${API_BASE}/book_borrows/${id}`, {
+  const response = await fetch(`${API_BASE}/book_borrows/${id}/return`, {
     method: "PATCH",
     headers: getHeaders(),
-    body: JSON.stringify({book_borrow: {returned: "true"}}),
   });
 
   if (!response.ok) throw new Error("No se pudo registrar la devolución");
