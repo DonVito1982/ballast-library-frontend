@@ -109,7 +109,6 @@ const LibrarianView = () => {
           )}
         </Tabs.Content>
       </Tabs.Root>
-      hola
       <EditBookModal
         book={selectedBook}
         isOpen={isModalOpen}
