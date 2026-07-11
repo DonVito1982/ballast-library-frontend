@@ -55,7 +55,7 @@ export async function getBorrows(showReturned = true) {
     url.searchParams.append("returned", "false")
   }
 
-  const res = await fetch(`${API_BASE}/book_borrows`, {headers: getHeaders()});
+  const res = await fetch(url.toString(), {headers: getHeaders()});
   if (!res.ok) throw new Error("Error cargando préstamos");
   return res.json();
 }
