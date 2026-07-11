@@ -55,16 +55,15 @@ export async function getBorrows(showReturned = true) {
     url.searchParams.append("returned", "false")
   }
 
-  const res = await fetch(`${API_BASE}/book_borrows`, {headers: getHeaders()});
+  const res = await fetch(url.toString(), {headers: getHeaders()});
   if (!res.ok) throw new Error("Error cargando préstamos");
   return res.json();
 }
 
 export async function returnBookBorrow(id) {
-  const response = await fetch(`${API_BASE}/book_borrows/${id}`, {
+  const response = await fetch(`${API_BASE}/book_borrows/${id}/return`, {
     method: "PATCH",
     headers: getHeaders(),
-    body: JSON.stringify({book_borrow: {returned: "true"}}),
   });
 
   if (!response.ok) throw new Error("No se pudo registrar la devolución");
